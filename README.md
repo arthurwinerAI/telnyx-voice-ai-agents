@@ -12,13 +12,15 @@ copy straight into a Telnyx AI Assistant.
 | `agent-3-lead-qualification` | Lead Qualification Assistant | Qualifies inbound sales calls and sends leads to your CRM |
 | `agent-4-support-triage` | Support Triage Assistant | Triages support calls; hands billing off to a specialist, tickets the rest |
 | `agent-4b-billing-specialist` | Billing Assistant | Receives handed-off billing calls from Agent 4 and gathers details |
-| `agent-5-quote-collection` | Quote Collection Assistant | Collects job details from callers and submits a quote request |
+| `agent-5-quote-collection` | Quote Collection Assistant | Collects job details from callers; can also call leads back automatically via native outbound calling |
 
 Agents 1, 2, and 4/4b are copied directly from real, tested assistants —
 they've actually answered calls, and the 4 → 4b handoff was verified on a
 real live phone call (see `agent-4-support-triage/prompt.md` for details).
-Agents 3 and 5 are new templates in the same style, ready for you to plug in
-your own CRM/helpdesk webhook.
+Agent 5's outbound-calling setup is real and built with Telnyx's native
+tools, but is currently **unverified** — see "Notes on native outbound
+calling / AI Missions" below for exactly why. Agent 3 is a new template in
+the same style, ready for you to plug in your own CRM webhook.
 
 **Every secret, phone number, and personal email in this repo has been
 replaced with a placeholder** (`YOUR_TELNYX_API_KEY`, `YOUR_PHONE_NUMBER`,
@@ -195,6 +197,65 @@ Things worth knowing, learned by actually building and testing this:
 - Getting the model to reliably choose `handoff` over a webhook tool (when
   both are available) needed explicit, named instructions — see
   `agent-4-support-triage/prompt.md` for the exact wording that worked.
+
+## Notes on native outbound calling / AI Missions
+
+`agent-5-quote-collection` can call a lead back automatically instead of
+only answering inbound calls — entirely with Telnyx-native tools, no custom
+server, tunnel, or third-party hosting. Two pieces work together:
+
+- **AI Missions** (`POST /v2/ai/missions`, then `.../runs`,
+  `.../runs/{run_id}/plan`, `.../plan/steps/{step_id}`, `.../events`,
+  `.../telnyx-agents`) is a task-tracking/orchestration API — it does not
+  place calls itself. It's for logging what your code is doing (a mission,
+  a run with structured input, a plan with steps, timestamped events) and
+  optionally linking a Telnyx AI assistant to a run for record-keeping. Two
+  schema details that aren't obvious from the docs: plan steps require
+  `step_id` and `sequence` fields (not just `description`), and mission
+  names/descriptions are plain strings, not templated.
+- **The actual outbound-calling mechanism is the Assistants API's
+  `scheduled_events`** endpoint: `POST
+  /v2/ai/assistants/{assistant_id}/scheduled_events` with
+  `telnyx_conversation_channel: "phone_call"`, `telnyx_end_user_target`
+  (who to call), `telnyx_agent_target` (your Telnyx number — must be
+  assigned to this assistant's TeXML app), and
+  `scheduled_at_fixed_datetime` (a few seconds in the future triggers an
+  immediate call). This is documented in Telnyx's
+  `telnyx-ai-outbound-voice-python` skill.
+
+Prerequisites, all native:
+1. A phone number assigned to the assistant's TeXML app
+   (`connection_id` = `telephony_settings.default_texml_app_id`).
+2. That TeXML app needs an outbound voice profile attached:
+   `PATCH /v2/texml_applications/{id}` with
+   `{"outbound": {"outbound_voice_profile_id": "..."}}`.
+3. The destination country must be in that profile's
+   `whitelisted_destinations` (US/CA are whitelisted by default).
+
+### Honest status: built, not verified
+
+We built this exact setup for `agent-5-quote-collection` and tried to fire a
+real outbound call. `scheduled_events` accepted the request cleanly
+(`201`, `status: "pending"`), but the call itself then failed with Telnyx
+error `10010` / detail code `D17`: *"Account is disabled. The Account used
+to place the termination call is blocked."* This was caused by the Telnyx
+account having a **negative balance** at the time — the same account had
+also just failed to purchase a phone number with an explicit "Insufficient
+Funds" error moments earlier. It is a billing/account-status issue, not a
+defect in this configuration.
+
+We verified this the same way we caught the `handoff` rubric test lying
+earlier: by checking the real object returned by the API
+(`GET /v2/ai/assistants/{id}/scheduled_events`), not just trusting the
+initial `201`/`"pending"` response. Its `status` field flipped to
+`"failed"` with the `D17` error attached after Telnyx's own retries (3)
+were exhausted — that's what a genuine failure looks like, as opposed to
+the `handoff` case where nothing in the transcript backed up a "passed"
+rubric result at all.
+
+If you hit the same `D17` error, add funds to your Telnyx account and
+retry — nothing about the Mission/scheduled_events setup itself needs to
+change.
 
 ## Going further
 

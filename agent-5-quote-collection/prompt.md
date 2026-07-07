@@ -53,3 +53,48 @@ the collected details to your CRM, quoting tool, or spreadsheet. See
 - If quotes should be emailed automatically once priced, that typically
   happens on your CRM/automation side after this webhook fires — not
   something this assistant needs to do itself.
+- The instructions above include a short paragraph so the assistant
+  identifies itself correctly if *it* placed the call (outbound callback to
+  a lead) rather than the lead calling in — see "Outbound: calling a lead
+  back" below.
+
+## Outbound: calling a lead back automatically
+
+Telnyx supports this natively — the assistant can place a real outbound
+call to a lead's number instead of only answering inbound calls, with no
+custom server, webhook receiver, or third-party hosting required. Two
+Telnyx-native pieces make this work:
+
+1. **AI Missions** (`/v2/ai/missions`) — a task-tracking/orchestration
+   layer. It does not place calls itself; it's for logging a mission, a run,
+   a plan, and events around the work your code (or you, via direct API
+   calls) is doing, and optionally linking a Telnyx AI assistant to a run
+   for record-keeping.
+2. **The Assistants API's `scheduled_events`** — this is what actually
+   places the call: `POST /v2/ai/assistants/{assistant_id}/scheduled_events`
+   with `telnyx_conversation_channel: "phone_call"`,
+   `telnyx_end_user_target` (the lead's number),
+   `telnyx_agent_target` (your Telnyx number, must be assigned to this
+   assistant's TeXML app), and `scheduled_at_fixed_datetime` (a few seconds
+   in the future for "now"). Optionally pass `dynamic_variables` (e.g.
+   `{"lead_name": "..."}`) to give the assistant context about who it's
+   calling.
+
+Prerequisites for outbound calling (all native, no custom infra):
+- A Telnyx phone number assigned to this assistant's TeXML app
+  (`connection_id` = `telephony_settings.default_texml_app_id`).
+- That TeXML app needs an outbound voice profile attached
+  (`PATCH /v2/texml_applications/{id}` with
+  `{"outbound": {"outbound_voice_profile_id": "..."}}`), and that profile
+  needs the destination country whitelisted (`whitelisted_destinations`).
+
+**Honest status: this was built but could not be verified with a real
+call.** When we tested it, `scheduled_events` accepted the request (`201`,
+`status: "pending"`) but the call itself then failed with Telnyx error
+`10010` / detail `D17`: *"Account is disabled. The Account used to place the
+termination call is blocked"* — caused by the Telnyx account having a
+negative balance at the time, not by anything wrong with this configuration.
+The same account also failed to purchase a new phone number moments earlier
+with an explicit "Insufficient Funds" error, which is almost certainly the
+same root cause. If you hit the same `D17` error, add funds to your Telnyx
+account and retry — the setup itself does not need to change.
