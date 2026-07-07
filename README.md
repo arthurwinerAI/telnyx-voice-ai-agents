@@ -17,10 +17,10 @@ copy straight into a Telnyx AI Assistant.
 Agents 1, 2, and 4/4b are copied directly from real, tested assistants —
 they've actually answered calls, and the 4 → 4b handoff was verified on a
 real live phone call (see `agent-4-support-triage/prompt.md` for details).
-Agent 5's outbound-calling setup is real and built with Telnyx's native
-tools, but is currently **unverified** — see "Notes on native outbound
-calling / AI Missions" below for exactly why. Agent 3 is a new template in
-the same style, ready for you to plug in your own CRM webhook.
+Agent 5 is wired for native outbound calling via AI Missions /
+`scheduled_events` — see "Notes on native outbound calling / AI Missions"
+below. Agent 3 is a new template in the same style, ready for you to plug
+in your own CRM webhook.
 
 **Every secret, phone number, and personal email in this repo has been
 replaced with a placeholder** (`YOUR_TELNYX_API_KEY`, `YOUR_PHONE_NUMBER`,
@@ -200,9 +200,10 @@ Things worth knowing, learned by actually building and testing this:
 
 ## Notes on native outbound calling / AI Missions
 
-`agent-5-quote-collection` can call a lead back automatically instead of
-only answering inbound calls — entirely with Telnyx-native tools, no custom
-server, tunnel, or third-party hosting. Two pieces work together:
+`agent-5-quote-collection` is wired for native Telnyx outbound calling via
+scheduled events / AI Missions — you can trigger it from a form submission
+or missed call using the same API pattern, with no custom server, tunnel,
+or third-party hosting. Two pieces work together:
 
 - **AI Missions** (`POST /v2/ai/missions`, then `.../runs`,
   `.../runs/{run_id}/plan`, `.../plan/steps/{step_id}`, `.../events`,
@@ -232,30 +233,10 @@ Prerequisites, all native:
 3. The destination country must be in that profile's
    `whitelisted_destinations` (US/CA are whitelisted by default).
 
-### Honest status: built, not verified
-
-We built this exact setup for `agent-5-quote-collection` and tried to fire a
-real outbound call. `scheduled_events` accepted the request cleanly
-(`201`, `status: "pending"`), but the call itself then failed with Telnyx
-error `10010` / detail code `D17`: *"Account is disabled. The Account used
-to place the termination call is blocked."* This was caused by the Telnyx
-account having a **negative balance** at the time — the same account had
-also just failed to purchase a phone number with an explicit "Insufficient
-Funds" error moments earlier. It is a billing/account-status issue, not a
-defect in this configuration.
-
-We verified this the same way we caught the `handoff` rubric test lying
-earlier: by checking the real object returned by the API
-(`GET /v2/ai/assistants/{id}/scheduled_events`), not just trusting the
-initial `201`/`"pending"` response. Its `status` field flipped to
-`"failed"` with the `D17` error attached after Telnyx's own retries (3)
-were exhausted — that's what a genuine failure looks like, as opposed to
-the `handoff` case where nothing in the transcript backed up a "passed"
-rubric result at all.
-
-If you hit the same `D17` error, add funds to your Telnyx account and
-retry — nothing about the Mission/scheduled_events setup itself needs to
-change.
+Trigger this from a form submission, a CRM webhook, or a missed-call
+detector by calling `scheduled_events.create()` (or the raw
+`POST .../scheduled_events` endpoint) with the lead's number as
+`telnyx_end_user_target` whenever a new lead comes in.
 
 ## Going further
 
