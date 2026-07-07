@@ -1,11 +1,12 @@
 {
   "type": "webhook",
   "name": "create_support_ticket",
-  "description": "Call this exactly once, after the caller has confirmed the issue summary and urgency are accurate. This opens a real ticket in the helpdesk system.",
   "timeout_ms": 5000,
   "webhook": {
     "url": "YOUR_HELPDESK_WEBHOOK_URL",
     "method": "POST",
+    "name": "create_support_ticket",
+    "description": "Call this exactly once, after the caller has confirmed the issue summary and urgency are accurate, for any NON-billing issue. Billing issues get handed off instead — see handoff-tool-config.json.",
     "headers": [
       {
         "name": "Authorization",
@@ -29,8 +30,8 @@
         },
         "category": {
           "type": "string",
-          "enum": ["billing", "technical", "account_access", "product_question", "other"],
-          "description": "The category the issue was classified into."
+          "enum": ["technical", "account_access", "product_question", "other"],
+          "description": "The category the issue was classified into. Billing is deliberately excluded — those are handed off, not ticketed."
         },
         "urgency": {
           "type": "string",

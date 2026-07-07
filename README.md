@@ -1,21 +1,24 @@
 # Telnyx Voice AI Agent Templates
 
-Five ready-to-use prompt/config templates for building real phone-answering
+Six ready-to-use prompt/config templates for building real phone-answering
 voice AI agents on Telnyx — no code required to get started. Each folder is a
-complete "recipe": a system prompt plus (where relevant) a webhook tool
-config you copy straight into a Telnyx AI Assistant.
+complete "recipe": a system prompt plus (where relevant) a tool config you
+copy straight into a Telnyx AI Assistant.
 
 | Folder | Agent | What it does |
 |---|---|---|
 | `agent-1-booking` | Appointment Booking Assistant | Answers calls, books real appointments onto a calendar (Cal.com) |
 | `agent-2-missed-call-recovery` | Missed-Call Recovery Assistant | Calls a customer back after a missed call and takes a message |
 | `agent-3-lead-qualification` | Lead Qualification Assistant | Qualifies inbound sales calls and sends leads to your CRM |
-| `agent-4-support-triage` | Support Triage Assistant | Triages support calls by category/urgency and opens a ticket |
+| `agent-4-support-triage` | Support Triage Assistant | Triages support calls; hands billing off to a specialist, tickets the rest |
+| `agent-4b-billing-specialist` | Billing Assistant | Receives handed-off billing calls from Agent 4 and gathers details |
 | `agent-5-quote-collection` | Quote Collection Assistant | Collects job details from callers and submits a quote request |
 
-Agents 1 and 2 are copied directly from real, working assistants — they've
-actually answered calls. Agents 3–5 are new templates in the same
-style, ready for you to plug in your own CRM/helpdesk webhook.
+Agents 1, 2, and 4/4b are copied directly from real, tested assistants —
+they've actually answered calls, and the 4 → 4b handoff was verified on a
+real live phone call (see `agent-4-support-triage/prompt.md` for details).
+Agents 3 and 5 are new templates in the same style, ready for you to plug in
+your own CRM/helpdesk webhook.
 
 **Every secret, phone number, and personal email in this repo has been
 replaced with a placeholder** (`YOUR_TELNYX_API_KEY`, `YOUR_PHONE_NUMBER`,
@@ -134,11 +137,64 @@ A few things worth knowing before you wire one up:
   constant (e.g. a fixed calendar ID) rather than leaving it to the model.
 - **`headers`** must be an array of `{"name": ..., "value": ...}` objects,
   not a plain key/value map.
+- **`name` and `description` must live *inside* the `webhook` object**, not
+  at the tool's top level — e.g. `{"type": "webhook", "name": "...",
+  "webhook": {"name": "...", "description": "...", "url": ...}}`. Every
+  `tool-config.json` in this repo already follows this shape; if you write a
+  new one by hand and get a `400` with `'name' is a required property` /
+  `'description' is a required property`, this nesting is almost always why.
 - Test the tool's argument shape using Telnyx's tool-test endpoint before
-  relying on a live call to exercise it.
+  relying on a live call to exercise it (`POST
+  /ai/assistants/{id}/tools/{tool_id}/test`) — note this endpoint only
+  supports webhook tools, not the native `handoff` type below.
 - Treat any API key you paste into a `webhook.headers` value as sensitive —
   it's stored on Telnyx's servers as part of the assistant config. Rotate any
   key that leaks into logs, screenshots, or version control.
+
+## Notes on the native `handoff` tool
+
+`agent-4-support-triage` uses Telnyx's native `handoff` tool type (not a
+webhook) to transfer a live call to another assistant — `agent-4b-billing-specialist`
+in this repo — while preserving full conversation context automatically (no
+custom code needed to pass it along). The shape:
+
+```json
+{
+  "type": "handoff",
+  "name": "handoff",
+  "handoff": {
+    "voice_mode": "unified",
+    "ai_assistants": [
+      { "name": "Billing Assistant", "id": "assistant-..." }
+    ]
+  }
+}
+```
+
+Things worth knowing, learned by actually building and testing this:
+
+- **The invocable function name is always literally `handoff`**, regardless
+  of what you set as the tool's `name`. The model calls it with no
+  arguments when there's only one target assistant.
+- **You cannot test this tool via chat simulation.** The
+  `/ai/assistants/{id}/chat` text-simulation endpoint and the tool-test
+  endpoint (`.../tools/{tool_id}/test`, which explicitly rejects non-webhook
+  tools) do not exercise it — in text simulation, the model will talk about
+  connecting you to another assistant but the `handoff` tool call never
+  actually fires, and it silently falls back to whatever webhook tool it has
+  instead. Telnyx's rubric-based assistant-test runner
+  (`POST /ai/assistants/tests`) can even report a "handoff occurred" rubric
+  criterion as passed when no such thing happened in the transcript — it's
+  scoring the assistant's spoken claim, not a verified event.
+- **The only real test is a live phone call** to a number assigned to the
+  assistant. Confirm it worked by checking
+  `GET /v2/ai/conversations/{id}/messages`: you should see a message with
+  `"tool_calls": [{"function": {"name": "handoff"}}]`, a tool result of
+  `"Handoff successful"`, and every message after that carrying the *other*
+  assistant's ID in `metadata.assistant_id`.
+- Getting the model to reliably choose `handoff` over a webhook tool (when
+  both are available) needed explicit, named instructions — see
+  `agent-4-support-triage/prompt.md` for the exact wording that worked.
 
 ## Going further
 

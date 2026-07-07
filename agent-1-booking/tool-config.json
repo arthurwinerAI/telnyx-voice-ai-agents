@@ -1,11 +1,12 @@
 {
   "type": "webhook",
   "name": "confirm_booking",
-  "description": "Call this exactly once, right after the caller verbally confirms their appointment details are correct. This creates the real booking on the calendar.",
   "timeout_ms": 5000,
   "webhook": {
     "url": "https://api.cal.com/v2/bookings",
     "method": "POST",
+    "name": "confirm_booking",
+    "description": "Call this exactly once, right after the caller verbally confirms their appointment details are correct. This creates the real booking on the calendar.",
     "headers": [
       {
         "name": "Authorization",

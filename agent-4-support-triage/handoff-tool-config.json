@@ -1,0 +1,13 @@
+{
+  "type": "handoff",
+  "name": "handoff",
+  "handoff": {
+    "voice_mode": "unified",
+    "ai_assistants": [
+      {
+        "name": "Billing Assistant",
+        "id": "YOUR_BILLING_ASSISTANT_ID"
+      }
+    ]
+  }
+}

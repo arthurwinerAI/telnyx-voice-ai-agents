@@ -1,11 +1,12 @@
 {
   "type": "webhook",
   "name": "send_qualified_lead",
-  "description": "Call this exactly once, after the caller has confirmed the summary of their need, timeline, and budget is accurate. This sends the qualified lead into the CRM/lead intake system.",
   "timeout_ms": 5000,
   "webhook": {
     "url": "YOUR_CRM_WEBHOOK_URL",
     "method": "POST",
+    "name": "send_qualified_lead",
+    "description": "Call this exactly once, after the caller has confirmed the summary of their need, timeline, and budget is accurate. This sends the qualified lead into the CRM/lead intake system.",
     "headers": [
       {
         "name": "Authorization",

@@ -1,11 +1,12 @@
 {
   "type": "webhook",
   "name": "submit_quote_request",
-  "description": "Call this exactly once, after the caller has confirmed the quote request summary is accurate. This sends the request into the CRM/quoting system for pricing.",
   "timeout_ms": 5000,
   "webhook": {
     "url": "YOUR_QUOTE_WEBHOOK_URL",
     "method": "POST",
+    "name": "submit_quote_request",
+    "description": "Call this exactly once, after the caller has confirmed the quote request summary is accurate. This sends the request into the CRM/quoting system for pricing.",
     "headers": [
       {
         "name": "Authorization",
