@@ -1,0 +1,55 @@
+{
+  "type": "webhook",
+  "name": "send_qualified_lead",
+  "description": "Call this exactly once, after the caller has confirmed the summary of their need, timeline, and budget is accurate. This sends the qualified lead into the CRM/lead intake system.",
+  "timeout_ms": 5000,
+  "webhook": {
+    "url": "YOUR_CRM_WEBHOOK_URL",
+    "method": "POST",
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "Bearer YOUR_CRM_API_KEY"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      }
+    ],
+    "body_parameters": {
+      "type": "object",
+      "properties": {
+        "lead_name": {
+          "type": "string",
+          "description": "The caller's full name."
+        },
+        "phone_number": {
+          "type": "string",
+          "description": "The best phone number to reach the caller back on."
+        },
+        "email": {
+          "type": "string",
+          "description": "The caller's email address, if provided. Leave empty string if not given."
+        },
+        "need_summary": {
+          "type": "string",
+          "description": "A one to two sentence summary of what the caller is looking for."
+        },
+        "timeline": {
+          "type": "string",
+          "enum": ["immediate", "this_month", "this_quarter", "just_researching"],
+          "description": "The caller's rough purchase/decision timeline, mapped to the closest bucket."
+        },
+        "budget_range": {
+          "type": "string",
+          "description": "The caller's stated budget range in their own words, or 'not shared' if they declined to give one."
+        },
+        "is_decision_maker": {
+          "type": "boolean",
+          "description": "True if the caller said they are the final decision maker, false if others are involved in the decision."
+        }
+      },
+      "required": ["lead_name", "phone_number", "need_summary", "timeline", "budget_range", "is_decision_maker"]
+    }
+  }
+}

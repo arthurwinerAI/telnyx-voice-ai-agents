@@ -1,0 +1,64 @@
+{
+  "type": "webhook",
+  "name": "confirm_booking",
+  "description": "Call this exactly once, right after the caller verbally confirms their appointment details are correct. This creates the real booking on the calendar.",
+  "timeout_ms": 5000,
+  "webhook": {
+    "url": "https://api.cal.com/v2/bookings",
+    "method": "POST",
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "Bearer YOUR_CAL_API_KEY"
+      },
+      {
+        "name": "cal-api-version",
+        "value": "2026-02-25"
+      }
+    ],
+    "body_parameters": {
+      "type": "object",
+      "properties": {
+        "eventTypeId": {
+          "type": "integer",
+          "description": "Always output exactly the integer YOUR_CAL_EVENT_TYPE_ID. Never use any other value."
+        },
+        "start": {
+          "type": "string",
+          "description": "The confirmed appointment start time in ISO 8601 UTC format, e.g. 2026-07-10T15:00:00.000Z."
+        },
+        "attendee": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The caller full name."
+            },
+            "email": {
+              "type": "string",
+              "enum": ["YOUR_EMAIL"],
+              "description": "Always output exactly YOUR_EMAIL."
+            },
+            "timeZone": {
+              "type": "string",
+              "enum": ["Etc/UTC"],
+              "description": "Always output exactly Etc/UTC."
+            }
+          },
+          "required": ["name", "email", "timeZone"]
+        },
+        "metadata": {
+          "type": "object",
+          "properties": {
+            "service": {
+              "type": "string",
+              "description": "The service/appointment type the caller requested."
+            }
+          },
+          "required": ["service"]
+        }
+      },
+      "required": ["eventTypeId", "start", "attendee", "metadata"]
+    }
+  }
+}

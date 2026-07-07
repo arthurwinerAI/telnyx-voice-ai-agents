@@ -1,0 +1,48 @@
+{
+  "type": "webhook",
+  "name": "create_support_ticket",
+  "description": "Call this exactly once, after the caller has confirmed the issue summary and urgency are accurate. This opens a real ticket in the helpdesk system.",
+  "timeout_ms": 5000,
+  "webhook": {
+    "url": "YOUR_HELPDESK_WEBHOOK_URL",
+    "method": "POST",
+    "headers": [
+      {
+        "name": "Authorization",
+        "value": "Bearer YOUR_HELPDESK_API_KEY"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      }
+    ],
+    "body_parameters": {
+      "type": "object",
+      "properties": {
+        "customer_name": {
+          "type": "string",
+          "description": "The caller's full name."
+        },
+        "callback_number": {
+          "type": "string",
+          "description": "The best phone number to reach the caller back on."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["billing", "technical", "account_access", "product_question", "other"],
+          "description": "The category the issue was classified into."
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["urgent", "high", "medium", "low"],
+          "description": "The assessed urgency of the issue based on impact to the caller."
+        },
+        "issue_summary": {
+          "type": "string",
+          "description": "A clear, concise summary of the issue as described by the caller."
+        }
+      },
+      "required": ["customer_name", "callback_number", "category", "urgency", "issue_summary"]
+    }
+  }
+}
